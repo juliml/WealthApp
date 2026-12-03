@@ -8,13 +8,16 @@
 import Foundation
 import Observation
 
+/// Owns the dashboard's loading state and data.
+///
+/// Every dashboard state — loading, error, content, empty — is
+/// driven from the properties here, so the view stays declarative
+/// and the whole state machine is testable without UI.
 @MainActor
 @Observable
 final class AccountViewModel {
     private let service: AccountServiceProtocol
     
-    // Agora começam vazios: o dashboard mostra o carregamento
-    // até a busca assíncrona terminar.
     var account: Account?
     var transactions: [Transaction] = []
     var positions: [Position] = []
@@ -27,21 +30,23 @@ final class AccountViewModel {
         self.service = service
     }
     
-    /// Cria a tarefa de carregamento (uma só por vez).
-    /// Chamada pela View com `.task` — que já cancela sozinha
-    /// quando a tela some.
+    /// Starts loading, unless a load is already in flight.
+    /// Called from the view's `.task`, which cancels when the
+    /// view disappears.
     func startLoading() {
         guard loadTask == nil else { return }
         loadTask = Task { await load() }
     }
     
+    /// Cancels the in-flight load, if any. Cancellation is silent:
+    /// it never surfaces as an error to the user.
     func cancelLoading() {
         loadTask?.cancel()
         loadTask = nil
     }
     
-    /// Caminho do pull-to-refresh: espera o carregamento terminar,
-    /// para o indicador só sumir quando os dados chegarem.
+    /// Reloads and waits for completion — the pull-to-refresh path,
+    /// so the refresh indicator only ends when the data arrives.
     func reload() async {
         cancelLoading()
         await load()
@@ -60,8 +65,6 @@ final class AccountViewModel {
             transactions = data.transactions
             positions = data.positions
         } catch is CancellationError {
-            // Sair da tela no meio do carregamento não é erro:
-            // só interrompe em silêncio.
             return
         } catch {
             errorMessage = "Não foi possível carregar sua conta. Tente novamente."

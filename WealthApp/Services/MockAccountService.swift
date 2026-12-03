@@ -7,14 +7,17 @@
 
 import Foundation
 
-/// O que o dashboard precisa, num só valor.
-/// `Sendable`: pode atravessar tarefas concorrentes sem risco.
+/// Everything the dashboard needs, fetched in one value.
 struct DashboardData: Sendable {
     let account: Account
     let transactions: [Transaction]
     let positions: [Position]
 }
 
+/// The data source behind the dashboard.
+///
+/// The view model depends only on this protocol, so a real API
+/// client can replace the mock without touching any view code.
 protocol AccountServiceProtocol: Sendable {
     func fetchAccount() async throws -> Account
     func fetchTransactions() async throws -> [Transaction]
@@ -22,9 +25,7 @@ protocol AccountServiceProtocol: Sendable {
 }
 
 extension AccountServiceProtocol {
-    /// As três buscas rodam **em paralelo** (`async let`) e só voltam
-    /// para a MainActor quando as três terminarem.
-    /// Este método é não-isolado: o paralelismo acontece fora da MainActor.
+    /// Fetches account, transactions and positions in parallel.
     func fetchAll() async throws -> DashboardData {
         async let account = fetchAccount()
         async let transactions = fetchTransactions()
@@ -37,9 +38,10 @@ extension AccountServiceProtocol {
     }
 }
 
-/// Cache em memória protegido por um actor: várias tarefas podem ler
-/// e escrever ao mesmo tempo sem condição de corrida — o actor
-/// serializa o acesso ao estado.
+/// In-memory cache for the dashboard data.
+///
+/// As an actor, it serializes access to its state, so concurrent
+/// fetches can read and write it without data races.
 actor AccountCache {
     private var account: Account?
     private var transactions: [Transaction]?
@@ -54,13 +56,13 @@ actor AccountCache {
     func store(positions: [Position]) { self.positions = positions }
 }
 
+/// Simulated backend: fixed data with artificial latency,
+/// cached after the first fetch.
 struct MockAccountService: AccountServiceProtocol {
     private let cache = AccountCache()
     
     func fetchAccount() async throws -> Account {
         if let cached = await cache.cachedAccount() { return cached }
-        // Latência simulada de rede. Se a tarefa for cancelada aqui,
-        // `Task.sleep` lança CancellationError — e nada é guardado no cache.
         try await Task.sleep(for: .milliseconds(600))
         try Task.checkCancellation()
         let account = Account(holderName: "Juliana", balance: 12_480.75, currencyCode: "CAD")
