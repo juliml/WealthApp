@@ -8,7 +8,7 @@
 import Foundation
 
 /// A bank account with its current balance.
-struct Account: Identifiable, Sendable {
+nonisolated struct Account: Identifiable, Sendable {
     let id = UUID()
     let holderName: String
     let balance: Double
@@ -16,7 +16,7 @@ struct Account: Identifiable, Sendable {
 }
 
 /// A single account transaction (credit or debit).
-struct Transaction: Identifiable, Sendable {
+nonisolated struct Transaction: Identifiable, Sendable {
     let id = UUID()
     let description: String
     let amount: Double
@@ -25,7 +25,7 @@ struct Transaction: Identifiable, Sendable {
 }
 
 /// An investment position held in the account.
-struct Position: Identifiable, Sendable {
+nonisolated struct Position: Identifiable, Sendable {
     let id = UUID()
     let assetName: String
     let quantity: Double

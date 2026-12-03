@@ -8,7 +8,7 @@
 import Foundation
 
 /// Everything the dashboard needs, fetched in one value.
-struct DashboardData: Sendable {
+nonisolated struct DashboardData: Sendable {
     let account: Account
     let transactions: [Transaction]
     let positions: [Position]
@@ -58,7 +58,7 @@ actor AccountCache {
 
 /// Simulated backend: fixed data with artificial latency,
 /// cached after the first fetch.
-struct MockAccountService: AccountServiceProtocol {
+nonisolated struct MockAccountService: AccountServiceProtocol {
     private let cache = AccountCache()
     
     func fetchAccount() async throws -> Account {
